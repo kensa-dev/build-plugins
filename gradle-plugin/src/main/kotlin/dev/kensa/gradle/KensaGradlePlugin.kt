@@ -87,7 +87,62 @@ class KensaGradlePlugin : KotlinCompilerPluginSupportPlugin {
                 Role.Standalone -> setUpStandalone(target)
                 Role.None -> {}
             }
+            if (target.kensaExtension.enabled.get()) {
+                setUpForkedOutput(target, siteAssemblePath(target, svc))
+            }
         }
+    }
+
+    private fun siteAssemblePath(project: Project, svc: KensaSiteService): String? = when (svc.roleFor(project.path)) {
+        Role.Aggregator -> "${project.path.trimEnd(':')}:assembleKensaSite"
+        Role.Contributor -> svc.aggregatorIntent()?.let { "${it.projectPath.trimEnd(':')}:assembleKensaSite" }
+        Role.Standalone -> if (project.kensaExtension.site.get()) "${project.path.trimEnd(':')}:assembleKensaSite" else null
+        Role.None -> null
+    }
+
+    private fun setUpForkedOutput(project: Project, assemblePath: String?) {
+        for (taskName in project.tasks.withType(Test::class.java).names) {
+            val forked = project.objects.newInstance(KensaForkedArgsProvider::class.java)
+            val siteAssemble = project.objects.listProperty(String::class.java)
+            val mergeTask = project.tasks.register("${taskName}MergeKensaOutput", MergeForkedOutputTask::class.java) {
+                it.description = "Merges the partial Kensa output of $taskName when the task failed before its own merge."
+                it.bundleDir.set(forked.bundleDir)
+                it.classpath.from(forked.classpath)
+                it.finalizedBy(siteAssemble)
+            }
+            project.tasks.named(taskName, Test::class.java) { testTask ->
+                wireForkedOutput(project, testTask, forked)
+                testTask.finalizedBy(mergeTask)
+                if (assemblePath != null && testTask.jvmArgumentProviders.any { it is KensaSourceArgsProvider }) {
+                    siteAssemble.add(assemblePath)
+                }
+            }
+        }
+    }
+
+    private fun wireForkedOutput(project: Project, testTask: Test, forked: KensaForkedArgsProvider) {
+        val siteArgs = testTask.jvmArgumentProviders.filterIsInstance<KensaSourceArgsProvider>().firstOrNull()
+        val scriptRoot = (testTask.systemProperties["kensa.output.root"] as? String)?.takeIf { it.isNotBlank() }
+        val scriptSourceId = (testTask.systemProperties["kensa.source.id"] as? String)?.takeIf { it.isNotBlank() }
+
+        forked.forks.set(project.provider { testTask.maxParallelForks > 1 || testTask.forkEvery != 0L })
+        forked.classpath.from(testTask.classpath)
+        if (siteArgs != null) {
+            forked.bundleDir.set(siteArgs.sourceBundleDir)
+            forked.emitOutputRoot.set(false)
+        } else {
+            if (scriptRoot != null) {
+                forked.outputRoot.set(project.layout.projectDirectory.dir(scriptRoot))
+            } else {
+                forked.outputRoot.set(project.layout.buildDirectory.dir("kensa/${testTask.name}"))
+            }
+            forked.emitOutputRoot.set(scriptRoot == null)
+            forked.bundleDir.set(forked.outputRoot.dir(scriptSourceId?.let { "sources/$it" } ?: "kensa-output"))
+            forked.declaredOutput.set(project.provider { if (forked.active()) forked.bundleDir.get() else null })
+        }
+        testTask.jvmArgumentProviders.add(forked)
+        testTask.doFirst(project.objects.newInstance(PrepareForkedOutput::class.java, forked))
+        testTask.doLast(project.objects.newInstance(MergeForkedOutput::class.java, forked))
     }
 
     private fun wireKensaCoreOnOutputOnlySourceSets(project: Project, extension: KensaExtension) {

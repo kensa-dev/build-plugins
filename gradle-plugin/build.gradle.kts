@@ -52,6 +52,7 @@ val functionalTestTask = tasks.register<Test>("functionalTest") {
     // Single source of truth: tests publish their fake kensa-core at the same coordinates
     // the plugin will resolve, so a bump to kensa-core-version.txt only changes one file.
     systemProperty("kensa.core.version", kensaCoreVersion)
+    systemProperty("kensa.forked.core.version", providers.gradleProperty("kensaForkedCoreVersion").orElse("1.0.4-SNAPSHOT").get())
 }
 
 dependencies {
