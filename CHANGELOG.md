@@ -1,5 +1,13 @@
 <h2 class="github">Changelog</h2>
 
+### v1.0.3
+
+**One complete Kensa report from tests that run in several JVMs** (kensa-dev/kensa#294). Needs kensa-core 1.0.4; with an older core the plugin logs one warning and the run is as before.
+
+- **Gradle:** nothing to configure. A `Test` task with `maxParallelForks > 1` or `forkEvery` has its test JVMs write partial output, which the plugin merges into one report when the task ends, failed or not. Outside site mode such a task writes to `build/kensa/<task>/kensa-output` unless the script sets `kensa.output.root`; an output folder set in code is ignored for a forking task.
+- **Gradle:** the report folder is a declared task output wherever the plugin knows it, so a `Test` task restored from the build cache brings its report back.
+- **Maven:** declare the plugin with `<extensions>true</extensions>` and run the new `prepare-forked-output` goal. It adds the flags to the `argLine` property, so a hard-coded `<argLine>` must include `@{argLine}`. The report is merged when the build ends, failed or not; `merge-forked-output` does the same for a POM without the extension. See the Maven plugin README.
+
 ### v1.0.2
 
 **Default kensa-core → 1.0.3.** 1.0.3 renders a `$name` reference inside a string, single-line or triple-quoted, as `${name}` already did (#275); adds `having`, `including` and `containing` to `RefinedSugar`, with vararg forms of `has`, `have` and `with` (#283); stops the source parser growing the test JVM's heap over a long suite (#281); reads members an `@Sources` object inherits from a sealed or abstract parent from that object (#289); and makes the report's scrollbars follow the theme (#279). Site-mode reports pick up the matching UI shell, including the scrollbar fix. No plugin configuration change; Kotlin floor stays 2.4.21. Gradle 9.9.2.
