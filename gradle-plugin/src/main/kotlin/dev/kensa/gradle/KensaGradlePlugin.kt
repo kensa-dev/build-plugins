@@ -138,7 +138,8 @@ class KensaGradlePlugin : KotlinCompilerPluginSupportPlugin {
             }
             forked.emitOutputRoot.set(scriptRoot == null)
             forked.bundleDir.set(forked.outputRoot.dir(scriptSourceId?.let { "sources/$it" } ?: "kensa-output"))
-            forked.declaredOutput.set(project.provider { if (forked.active()) forked.bundleDir.get() else null })
+            forked.bundleDirKnown.set(scriptRoot != null)
+            forked.declaredOutput.set(project.provider { if (forked.declaresOutput()) forked.bundleDir.get() else null })
         }
         testTask.jvmArgumentProviders.add(forked)
         testTask.doFirst(project.objects.newInstance(PrepareForkedOutput::class.java, forked))

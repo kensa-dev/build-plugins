@@ -14,8 +14,12 @@ import org.gradle.process.CommandLineArgumentProvider
  * arguments of every other task stay as they are.
  *
  * Whether the task forks is read when the arguments are built, not when the plugin wires the task.
- * Everything here is `@Internal` except [declaredOutput], which is absent for a task that does not
- * fork, so such a task gains no output property and keeps its build cache key.
+ * Everything here is `@Internal` except [declaredOutput], the bundle directory core writes, so Gradle
+ * restores it with the task from the build cache. It is declared for a forking task whose core knows
+ * partial mode, and for a non-forking task whose directory the plugin knows ([bundleDirKnown]: a
+ * script-set `kensa.output.root`). In site mode [KensaSourceArgsProvider] already declares the source
+ * directory, so nothing is declared here. A non-forking task with no known directory declares nothing, as the
+ * plugin does not inject a root into a task that had none.
  */
 abstract class KensaForkedArgsProvider : CommandLineArgumentProvider {
 
@@ -34,6 +38,9 @@ abstract class KensaForkedArgsProvider : CommandLineArgumentProvider {
     @get:Internal
     abstract val emitOutputRoot: Property<Boolean>
 
+    @get:Internal
+    abstract val bundleDirKnown: Property<Boolean>
+
     @get:OutputDirectory
     @get:Optional
     abstract val declaredOutput: DirectoryProperty
@@ -41,6 +48,8 @@ abstract class KensaForkedArgsProvider : CommandLineArgumentProvider {
     fun supported(): Boolean = ForkedCore.isOnClasspath(classpath.files)
 
     fun active(): Boolean = forks.get() && supported()
+
+    fun declaresOutput(): Boolean = if (forks.get()) supported() else bundleDirKnown.get()
 
     override fun asArguments(): Iterable<String> {
         if (!active()) return emptyList()

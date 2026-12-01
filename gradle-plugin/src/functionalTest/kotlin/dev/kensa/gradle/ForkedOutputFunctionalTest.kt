@@ -13,6 +13,10 @@ import java.nio.file.Path
 
 class ForkedOutputFunctionalTest {
 
+    private companion object {
+        const val SINGLE_ROOT = "systemProperty(\"kensa.output.root\", layout.buildDirectory.dir(\"kensa-single\").get().asFile.absolutePath)"
+    }
+
     private val forkedCoreVersion: String = System.getProperty("kensa.forked.core.version")
         ?: error("System property 'kensa.forked.core.version' not set; configure it on the functionalTest task.")
 
@@ -134,6 +138,68 @@ class ForkedOutputFunctionalTest {
         projectDir.probe()["partial"] shouldBe "null"
     }
 
+
+    @Test
+    fun `a non-forking task with a script output root is restored from cache with its bundle`(@TempDir projectDir: Path) {
+        writeFixture(projectDir, testConfig = SINGLE_ROOT, cache = true)
+        runner(projectDir, "test", "--build-cache").build()
+        projectDir.deleteTree("build")
+
+        val second = runner(projectDir, "test", "--build-cache").build()
+
+        second.task(":test")?.outcome shouldBe TaskOutcome.FROM_CACHE
+        projectDir.shouldHaveCompleteBundle("build/kensa-single/kensa-output", classes = 6)
+    }
+
+    @Test
+    fun `a forked task is restored from cache with its bundle`(@TempDir projectDir: Path) {
+        writeFixture(projectDir, testConfig = "maxParallelForks = 3", cache = true)
+        runner(projectDir, "test", "--build-cache").build()
+        projectDir.deleteTree("build")
+
+        val second = runner(projectDir, "test", "--build-cache").build()
+
+        second.task(":test")?.outcome shouldBe TaskOutcome.FROM_CACHE
+        projectDir.shouldHaveCompleteBundle("build/kensa/test/kensa-output", classes = 6)
+    }
+
+    @Test
+    fun `a non-forking task in site mode is restored from cache with its source bundle`(@TempDir projectDir: Path) {
+        writeFixture(projectDir, site = true, cache = true)
+        runner(projectDir, "test", "--build-cache").build()
+        projectDir.deleteTree("build")
+
+        val second = runner(projectDir, "test", "--build-cache").build()
+
+        second.task(":test")?.outcome shouldBe TaskOutcome.FROM_CACHE
+        projectDir.shouldHaveCompleteBundle("build/kensa-site/sources/test", classes = 6)
+    }
+
+    @Test
+    fun `a forked task in site mode is restored from cache with its source bundle`(@TempDir projectDir: Path) {
+        writeFixture(projectDir, testConfig = "maxParallelForks = 3", site = true, cache = true)
+        runner(projectDir, "test", "--build-cache").build()
+        projectDir.deleteTree("build")
+
+        val second = runner(projectDir, "test", "--build-cache").build()
+
+        second.task(":test")?.outcome shouldBe TaskOutcome.FROM_CACHE
+        projectDir.shouldHaveCompleteBundle("build/kensa-site/sources/test", classes = 6)
+    }
+
+    @Test
+    fun `a non-forking task with no known output root runs and caches without a declared bundle`(@TempDir projectDir: Path) {
+        writeFixture(projectDir, cache = true)
+
+        val first = runner(projectDir, "test", "--build-cache").build()
+        val second = runner(projectDir, "test", "--build-cache").build()
+
+        first.task(":test")?.outcome shouldBe TaskOutcome.SUCCESS
+        second.task(":test")?.outcome shouldBe TaskOutcome.UP_TO_DATE
+        projectDir.probe()["partial"] shouldBe "null"
+        Files.exists(projectDir.resolve("build/kensa")) shouldBe false
+    }
+
     private fun runner(projectDir: Path, vararg args: String): GradleRunner =
         GradleRunner.create()
             .withProjectDir(projectDir.toFile())
@@ -153,6 +219,10 @@ class ForkedOutputFunctionalTest {
         Files.exists(dir.resolve("partials")) shouldBe false
     }
 
+    private fun Path.deleteTree(relative: String) {
+        Files.walk(resolve(relative)).use { it.sorted(Comparator.reverseOrder()).forEach(Files::delete) }
+    }
+
     private fun Path.probe(): Map<String, String> =
         Files.readAllLines(resolve("build/probe.txt")).associate { it.substringBefore('=') to it.substringAfter('=') }
 
@@ -170,8 +240,12 @@ class ForkedOutputFunctionalTest {
         site: Boolean = false,
         failing: Boolean = false,
         classes: Int = 6,
+        cache: Boolean = false,
     ) {
-        projectDir.resolve("settings.gradle.kts").toFile().writeText("""rootProject.name = "fixture"""")
+        val cacheConfig = if (cache) {
+            "\nbuildCache { local { directory = file(\"local-build-cache\") } }"
+        } else ""
+        projectDir.resolve("settings.gradle.kts").toFile().writeText("rootProject.name = \"fixture\"" + cacheConfig)
         projectDir.resolve("build.gradle.kts").toFile().writeText(
             """
             plugins {
