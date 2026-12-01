@@ -119,5 +119,7 @@ tasks.named<Test>("test") {
     // site-common is bundled into the plugin jar — no separate maven-local publish needed.
     systemProperty("plugin.version", project.version.toString())
     systemProperty("kensa.core.version", kensaCoreVersion)
+    systemProperty("kensa.forked.core.version", providers.gradleProperty("kensaForkedCoreVersion").orElse("1.0.4-SNAPSHOT").get())
+    systemProperty("kensa.old.core.version", providers.gradleProperty("kensaOldCoreVersion").orElse("1.0.3").get())
     systemProperty("maven.home", mavenHome)
 }

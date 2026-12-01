@@ -1,0 +1,9 @@
+<component-set>
+  <components>
+    <component>
+      <role>org.apache.maven.AbstractMavenLifecycleParticipant</role>
+      <role-hint>kensa</role-hint>
+      <implementation>dev.kensa.maven.KensaLifecycleParticipant</implementation>
+    </component>
+  </components>
+</component-set>

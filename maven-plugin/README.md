@@ -82,3 +82,29 @@ Set per-source labels for the aggregated site sidebar via `<sourceTitles>` on th
 ```
 
 Sources without an entry keep whatever `Kensa.konfigure { titleText = "..." }` set in code.
+
+## Forked test JVMs
+
+Surefire and Failsafe can run tests in several JVMs (`forkCount`, `reuseForks=false`). Without help each JVM wipes the output of the others. Declare the plugin as a build extension and run `prepare-forked-output` before the tests (needs kensa-core 1.0.4 or newer):
+
+```xml
+<plugin>
+  <groupId>dev.kensa</groupId>
+  <artifactId>kensa-maven-plugin</artifactId>
+  <version>VERSION</version>
+  <extensions>true</extensions>
+  <executions>
+    <execution>
+      <goals><goal>prepare-forked-output</goal></goals>
+    </execution>
+  </executions>
+</plugin>
+```
+
+The goal runs in `process-test-classes`, so builds that run no tests leave the previous report alone. It clears the output directory and appends `-Dkensa.output.partial=true -Dkensa.output.root=...` to the `argLine` property. The extension merges the per-JVM output into one report when the build ends, including a build whose tests failed. It is on whether or not the tests fork.
+
+- A hard-coded `<argLine>` replaces that property, so the flags never arrive. Write `<argLine>-Xmx512m @{argLine}</argLine>`; the goal warns when an `<argLine>` refers to no property.
+- Without `<extensions>true</extensions>`, bind `merge-forked-output` after the tests, or run `mvn kensa:merge-forked-output`. Whichever of the two runs second does nothing. The goal warns when neither is set up.
+- The report is `<outputRoot>/kensa-output`. `<outputRoot>` (`-Dkensa.output.root`) defaults to `${project.build.directory}`, or to the `kensa.output.root` the Surefire or Failsafe `systemPropertyVariables` already set. Surefire applies `systemPropertyVariables` after the `argLine`, so the two must agree; the goal follows the former and warns when an explicit `<outputRoot>` differs.
+- To give Surefire and Failsafe separate reports, use one `prepare-forked-output` execution each with its own `<propertyName>` (for example `itArgLine`) and `<outputRoot>`, and refer to `@{itArgLine}` in Failsafe's `<argLine>`. Run `merge-forked-output` per root.
+- With a kensa-core older than 1.0.4 the goal logs one warning and changes nothing. An unfinished fork is a warning, never a build failure.
