@@ -14,6 +14,10 @@ val kensaCoreVersion = rootProject.file("kensa-core-version.txt").readText().tri
 
 // Lower bound for the kensa-core override. Versions below this are rejected at apply time
 // (the plugin can't guarantee runtime/compiler-plugin compatibility with older kensa-cores).
+// The kensa-core the forked-JVM tests run against: the first one with partial output mode.
+// Flip kensa-forked-core-version.txt when it is released; -PkensaForkedCoreVersion overrides it.
+val forkedCoreVersion = rootProject.file("kensa-forked-core-version.txt").readText().trim()
+
 val minKensaCoreVersion = rootProject.file("kensa-core-min-version.txt").readText().trim()
 
 buildConfig {
@@ -49,10 +53,11 @@ val functionalTestTask = tasks.register<Test>("functionalTest") {
     testClassesDirs = functionalTest.output.classesDirs
     classpath = functionalTest.runtimeClasspath
     useJUnitPlatform()
-    // Single source of truth: tests publish their fake kensa-core at the same coordinates
-    // the plugin will resolve, so a bump to kensa-core-version.txt only changes one file.
+    // The fake kensa-core is published at the coordinates the plugin resolves, so a bump to
+    // kensa-core-version.txt only changes one file.
     systemProperty("kensa.core.version", kensaCoreVersion)
-    systemProperty("kensa.forked.core.version", providers.gradleProperty("kensaForkedCoreVersion").orElse("1.0.4-SNAPSHOT").get())
+    systemProperty("kensa.forked.core.version", providers.gradleProperty("kensaForkedCoreVersion").orElse(forkedCoreVersion).get())
+    systemProperty("kensa.old.core.version", providers.gradleProperty("kensaOldCoreVersion").orElse("1.0.3").get())
 }
 
 dependencies {

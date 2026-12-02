@@ -2,7 +2,9 @@ package dev.kensa.maven
 
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.apache.maven.shared.invoker.DefaultInvocationRequest
@@ -62,7 +64,7 @@ class ForkedOutputIntegrationTest {
 
         val build = run(dir, "test", "-DforkCount=2")
 
-        (build.exitCode != 0) shouldBe true
+        build.exitCode shouldNotBe 0
         build.log shouldContain "There are test failures"
         assertMergedBundle(dir.resolve("target/kensa-output"), classes = 5, passed = 4, failed = 1)
     }
@@ -98,7 +100,7 @@ class ForkedOutputIntegrationTest {
 
         val build = run(dir, "verify", "-DforkCount=2")
 
-        (build.exitCode != 0) shouldBe true
+        build.exitCode shouldNotBe 0
         assertMergedBundle(dir.resolve("target/unit/kensa-output"), classes = 2, passed = 2, failed = 0, names = listOf("fixture.AlphaTest", "fixture.BetaTest"))
         assertMergedBundle(dir.resolve("target/it/kensa-output"), classes = 3, passed = 2, failed = 1, names = listOf("fixture.GammaIT", "fixture.DeltaIT", "fixture.FailingIT"))
     }
@@ -144,6 +146,47 @@ class ForkedOutputIntegrationTest {
         probes(dir).forEach { it shouldContain "partial=null" }
         Files.exists(root.resolve("kensa-output/partials")) shouldBe false
         Files.exists(root.resolve("kensa-output/run.json")) shouldBe true
+    }
+
+    @Test
+    fun `an old kensa-core leaves an argLine that refers to the property defined`(@TempDir dir: Path) {
+        copyFixture(dir)
+
+        val build = run(dir, "test", profiles = listOf("user-argline"), core = oldCoreVersion)
+
+        withClue(build.log) { build.exitCode shouldBe 0 }
+        probes(dir).shouldNotBeEmpty().forEach { it shouldContain "marker=kept" }
+    }
+
+    @Test
+    fun `an old kensa-core leaves an argLine that refers to a named property defined`(@TempDir dir: Path) {
+        copyFixture(dir)
+
+        val build = run(dir, "test", "-Dkensa.forked.argLine.property=kensaFlags", profiles = listOf("custom-property-argline"), core = oldCoreVersion)
+
+        withClue(build.log) { build.exitCode shouldBe 0 }
+        probes(dir).shouldNotBeEmpty().forEach { it shouldContain "marker=kept" }
+    }
+
+    @Test
+    fun `a skipped goal leaves an argLine that refers to the property defined`(@TempDir dir: Path) {
+        copyFixture(dir)
+
+        val build = run(dir, "test", "-Dkensa.forked.skip=true", profiles = listOf("user-argline"))
+
+        withClue(build.log) { build.exitCode shouldBe 0 }
+        probes(dir).shouldNotBeEmpty().forEach { it shouldContain "marker=kept" }
+    }
+
+    @Test
+    fun `a named property carries the flags when the core is current`(@TempDir dir: Path) {
+        copyFixture(dir)
+
+        val build = run(dir, "test", "-DforkCount=2", "-Dkensa.forked.argLine.property=kensaFlags", profiles = listOf("custom-property-argline"))
+
+        withClue(build.log) { build.exitCode shouldBe 0 }
+        assertMergedBundle(dir.resolve("target/kensa-output"), classes = 4, passed = 4, failed = 0)
+        probes(dir).forEach { it shouldContain "marker=kept" }
     }
 
     @Test

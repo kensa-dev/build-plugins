@@ -12,7 +12,8 @@ import java.io.File
  */
 class KensaLifecycleParticipant : AbstractMavenLifecycleParticipant() {
 
-    private val log = LoggerFactory.getLogger(KensaLifecycleParticipant::class.java)
+    private val slf4j = LoggerFactory.getLogger(KensaLifecycleParticipant::class.java)
+    private val log = Slf4jLogAdapter(slf4j)
 
     override fun afterProjectsRead(session: MavenSession) {
         ForkedSession.markExtensionActive(session)
@@ -21,7 +22,7 @@ class KensaLifecycleParticipant : AbstractMavenLifecycleParticipant() {
     override fun afterSessionEnd(session: MavenSession) {
         ForkedSession.registered(session).forEach { (bundleDir, classpath) ->
             runCatching { ForkedOutputJvm.mergeIfPartial(File(bundleDir), classpath, log) }
-                .onFailure { log.warn("Kensa: could not merge the report in $bundleDir: ${it.message}") }
+                .onFailure { slf4j.warn("Kensa: could not merge the report in $bundleDir: ${it.message}") }
         }
     }
 }

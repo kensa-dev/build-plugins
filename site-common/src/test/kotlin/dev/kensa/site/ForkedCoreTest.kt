@@ -1,4 +1,4 @@
-package dev.kensa.maven
+package dev.kensa.site
 
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -16,7 +16,7 @@ class ForkedCoreTest {
     fun `a jar holding the class is found whatever it is called`(@TempDir dir: Path) {
         val jar = jarWith(dir.resolve("renamed-shaded.jar"), entry)
 
-        ForkedCore.isOnClasspath(listOf(jar.toString())) shouldBe true
+        ForkedCore.isOnClasspath(listOf(jar.toFile())) shouldBe true
     }
 
     @Test
@@ -24,21 +24,21 @@ class ForkedCoreTest {
         Files.createDirectories(dir.resolve("dev/kensa/output"))
         Files.write(dir.resolve(entry), byteArrayOf(1))
 
-        ForkedCore.isOnClasspath(listOf(dir.toString())) shouldBe true
+        ForkedCore.isOnClasspath(listOf(dir.toFile())) shouldBe true
     }
 
     @Test
     fun `a jar of an older core without the class is not found`(@TempDir dir: Path) {
         val jar = jarWith(dir.resolve("kensa-core-1.0.3.jar"), "dev/kensa/output/ResultWriter.class")
 
-        ForkedCore.isOnClasspath(listOf(jar.toString())) shouldBe false
+        ForkedCore.isOnClasspath(listOf(jar.toFile())) shouldBe false
     }
 
     @Test
     fun `missing and unreadable entries are not found`(@TempDir dir: Path) {
         val notAJar = Files.writeString(dir.resolve("broken.jar"), "not a zip")
 
-        ForkedCore.isOnClasspath(listOf(dir.resolve("absent.jar").toString(), notAJar.toString())) shouldBe false
+        ForkedCore.isOnClasspath(listOf(dir.resolve("absent.jar").toFile(), notAJar.toFile())) shouldBe false
     }
 
     private fun jarWith(path: Path, name: String): Path {

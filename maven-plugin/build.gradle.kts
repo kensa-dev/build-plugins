@@ -66,6 +66,10 @@ tasks.named<org.gradlex.maven.plugin.development.task.GenerateMavenPluginDescrip
 val kensaCoreVersion = rootProject.file("kensa-core-version.txt").readText().trim()
 val minKensaCoreVersion = rootProject.file("kensa-core-min-version.txt").readText().trim()
 
+// The kensa-core the forked-JVM tests run against: the first one with partial output mode.
+// Flip kensa-forked-core-version.txt when it is released; -PkensaForkedCoreVersion overrides it.
+val forkedCoreVersion = rootProject.file("kensa-forked-core-version.txt").readText().trim()
+
 val writeKensaCoreVersionResource = tasks.register("writeKensaCoreVersionResource") {
     val outputDir = layout.buildDirectory.dir("generated/resources/main")
     inputs.property("kensaCoreVersion", kensaCoreVersion)
@@ -119,7 +123,7 @@ tasks.named<Test>("test") {
     // site-common is bundled into the plugin jar — no separate maven-local publish needed.
     systemProperty("plugin.version", project.version.toString())
     systemProperty("kensa.core.version", kensaCoreVersion)
-    systemProperty("kensa.forked.core.version", providers.gradleProperty("kensaForkedCoreVersion").orElse("1.0.4-SNAPSHOT").get())
+    systemProperty("kensa.forked.core.version", providers.gradleProperty("kensaForkedCoreVersion").orElse(forkedCoreVersion).get())
     systemProperty("kensa.old.core.version", providers.gradleProperty("kensaOldCoreVersion").orElse("1.0.3").get())
     systemProperty("maven.home", mavenHome)
 }

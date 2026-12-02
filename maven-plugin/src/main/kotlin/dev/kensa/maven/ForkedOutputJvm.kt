@@ -1,26 +1,13 @@
 package dev.kensa.maven
 
-import org.slf4j.Logger
+import dev.kensa.site.ForkedCore
+import dev.kensa.site.SiteAssemblerLogger
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
-import java.util.zip.ZipFile
-
-internal object ForkedCore {
-    const val MAIN_CLASS = "dev.kensa.output.ForkedOutput"
-    private val classEntry = MAIN_CLASS.replace('.', '/') + ".class"
-
-    /** Looks for the class itself, so a kensa-core older than 1.0.4 is found out whatever its jar is called. */
-    fun isOnClasspath(entries: Iterable<String>): Boolean = entries.map(::File).any { file ->
-        when {
-            file.isDirectory -> File(file, classEntry).isFile
-            file.isFile -> runCatching { ZipFile(file).use { it.getEntry(classEntry) != null } }.getOrDefault(false)
-            else -> false
-        }
-    }
-}
 
 /** Runs kensa-core's `ForkedOutput` main in a child JVM, because the plugin itself carries no kensa-core. */
-internal class ForkedOutputJvm(private val classpath: List<String>, private val log: Logger) {
+internal class ForkedOutputJvm(private val classpath: List<String>, private val log: SiteAssemblerLogger) {
 
     fun prepare(bundleDir: File): String? =
         run("prepare", bundleDir.absolutePath, ProcessHandle.current().pid().toString()).failure
@@ -31,7 +18,7 @@ internal class ForkedOutputJvm(private val classpath: List<String>, private val 
      */
     fun merge(bundleDir: File): String? {
         val outcome = run("merge", bundleDir.absolutePath)
-        outcome.stdout.lines().filter { it.isNotBlank() }.forEach(log::info)
+        outcome.stdout.lines().filter { it.isNotBlank() }.forEach(log::lifecycle)
         if (outcome.exitCode in 0..1) File(bundleDir, "partials").deleteRecursively()
         return outcome.failure
     }
@@ -49,7 +36,7 @@ internal class ForkedOutputJvm(private val classpath: List<String>, private val 
                 java, "-Djava.awt.headless=true", "-cp", classpath.joinToString(File.pathSeparator), ForkedCore.MAIN_CLASS, *args,
             ).redirectOutput(out).redirectError(err).start()
             return Outcome(process.waitFor(), out.readText(), err.readText())
-        } catch (e: java.io.IOException) {
+        } catch (e: IOException) {
             return Outcome(-1, "", "could not start ${ForkedCore.MAIN_CLASS}: ${e.message}")
         } finally {
             out.delete()
@@ -59,7 +46,7 @@ internal class ForkedOutputJvm(private val classpath: List<String>, private val 
 
     companion object {
         /** A no-op unless a run left partials behind, so whichever of the merge goal and the extension runs second does nothing. */
-        fun mergeIfPartial(bundleDir: File, classpath: List<String>, log: Logger) {
+        fun mergeIfPartial(bundleDir: File, classpath: List<String>, log: SiteAssemblerLogger) {
             if (!File(bundleDir, "partials").isDirectory) return
             ForkedOutputJvm(classpath, log).merge(bundleDir)?.let { log.warn("Kensa: the report in $bundleDir is incomplete. ${it.removePrefix("Kensa: ")}") }
         }

@@ -1,10 +1,10 @@
 package dev.kensa.maven
 
+import dev.kensa.site.SiteAssemblerLogger
 import org.apache.maven.execution.MavenSession
 import org.apache.maven.model.Plugin
 import org.apache.maven.project.MavenProject
 import org.codehaus.plexus.util.xml.Xpp3Dom
-import org.slf4j.Logger
 import java.io.File
 
 internal const val KENSA_OUTPUT_DIR = "kensa-output"
@@ -38,7 +38,7 @@ internal class TestPluginSettings(project: MavenProject) {
  * [configured] root wins; otherwise the one the project already gives Surefire or Failsafe, so the
  * goals look where the JVMs write; otherwise the build directory.
  */
-internal fun resolveOutputRoot(configured: File?, project: MavenProject, settings: TestPluginSettings, log: Logger): File {
+internal fun resolveOutputRoot(configured: File?, project: MavenProject, settings: TestPluginSettings, log: SiteAssemblerLogger): File {
     val inPlugins = settings.outputRoots.map { File(it).let { f -> if (f.isAbsolute) f else File(project.basedir, it) } }
     return when {
         configured != null -> configured.also {

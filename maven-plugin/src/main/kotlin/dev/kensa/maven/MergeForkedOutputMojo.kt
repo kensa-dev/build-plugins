@@ -7,7 +7,6 @@ import org.apache.maven.plugins.annotations.Mojo
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.plugins.annotations.ResolutionScope
 import org.apache.maven.project.MavenProject
-import org.slf4j.LoggerFactory
 import java.io.File
 
 /**
@@ -37,11 +36,11 @@ class MergeForkedOutputMojo : AbstractMojo() {
     @Parameter(defaultValue = "\${project.testClasspathElements}", readonly = true, required = true)
     private lateinit var testClasspath: List<String>
 
-    private val log = LoggerFactory.getLogger(MergeForkedOutputMojo::class.java)
+    private val logger get() = MavenLogAdapter(log)
 
     override fun execute() {
-        val bundleDir = bundleDirOf(resolveOutputRoot(outputRoot, project, TestPluginSettings(project), log))
-        ForkedOutputJvm.mergeIfPartial(bundleDir, testClasspath, log)
+        val bundleDir = bundleDirOf(resolveOutputRoot(outputRoot, project, TestPluginSettings(project), logger))
+        ForkedOutputJvm.mergeIfPartial(bundleDir, testClasspath, logger)
         ForkedSession.forget(session, bundleDir)
     }
 }

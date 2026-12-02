@@ -1,5 +1,6 @@
 package dev.kensa.maven
 
+import dev.kensa.site.ForkedCore
 import org.apache.maven.execution.MavenSession
 import org.apache.maven.plugin.AbstractMojo
 import org.apache.maven.plugin.MojoExecutionException
@@ -8,7 +9,6 @@ import org.apache.maven.plugins.annotations.Mojo
 import org.apache.maven.plugins.annotations.Parameter
 import org.apache.maven.plugins.annotations.ResolutionScope
 import org.apache.maven.project.MavenProject
-import org.slf4j.LoggerFactory
 import java.io.File
 
 /**
@@ -18,8 +18,10 @@ import java.io.File
  * the plugin's `argLine` must refer to as `@{argLine}`. Needs kensa-core 1.0.4 or newer on the
  * test classpath; with an older one it warns once and changes nothing.
  *
- * The report is merged when the build ends if the plugin is declared with
- * `<extensions>true</extensions>`, or by the `merge-forked-output` goal.
+ * The report is merged when the build ends, after `verify`, if the plugin is declared with
+ * `<extensions>true</extensions>`, or by the `merge-forked-output` goal. Whatever in the same build
+ * reads the merged report, `assemble-site` included, needs that goal bound before it. The plugin
+ * `<version>` must resolve before the build starts when it is an extension.
  */
 @Mojo(
     name = "prepare-forked-output",
@@ -55,14 +57,15 @@ class PrepareForkedOutputMojo : AbstractMojo() {
     @Parameter(defaultValue = "\${project.testClasspathElements}", readonly = true, required = true)
     private lateinit var testClasspath: List<String>
 
-    private val log = LoggerFactory.getLogger(PrepareForkedOutputMojo::class.java)
+    private val logger get() = MavenLogAdapter(log)
 
     override fun execute() {
+        definePropertyIfAbsent()
         if (skip || isSet("skipTests") || isSet("maven.test.skip")) {
             log.info("Kensa: tests are skipped, leaving the output as it is")
             return
         }
-        if (!ForkedCore.isOnClasspath(testClasspath)) {
+        if (!ForkedCore.isOnClasspath(testClasspath.map(::File))) {
             log.warn(
                 "Kensa: kensa-core on the test classpath of ${project.artifactId} is older than 1.0.4, which cannot merge the output " +
                     "of several test JVMs. Leaving the run as it was; update kensa-core to get one complete report."
@@ -71,10 +74,10 @@ class PrepareForkedOutputMojo : AbstractMojo() {
         }
 
         val settings = TestPluginSettings(project)
-        val bundleDir = bundleDirOf(resolveOutputRoot(outputRoot, project, settings, log))
+        val bundleDir = bundleDirOf(resolveOutputRoot(outputRoot, project, settings, logger))
         val root = bundleDir.parentFile
 
-        ForkedOutputJvm(testClasspath, log).prepare(bundleDir)?.let { throw MojoExecutionException("Kensa: could not prepare $bundleDir: $it") }
+        ForkedOutputJvm(testClasspath, logger).prepare(bundleDir)?.let { throw MojoExecutionException("Kensa: could not prepare $bundleDir: $it") }
         appendFlags(root)
         ForkedSession.register(session, bundleDir, testClasspath)
 
@@ -87,6 +90,15 @@ class PrepareForkedOutputMojo : AbstractMojo() {
                     "or bind its $MERGE_GOAL goal after the tests, or run mvn kensa:$MERGE_GOAL."
             )
         }
+    }
+
+    /**
+     * Surefire reads `@{argLine}` literally when the property is undefined, so the property is always
+     * defined, here as empty, whichever way the goal returns. An existing value is kept.
+     */
+    private fun definePropertyIfAbsent() {
+        if (session.userProperties.containsKey(propertyName) || project.properties.containsKey(propertyName)) return
+        project.properties.setProperty(propertyName, "")
     }
 
     private fun isSet(name: String): Boolean =

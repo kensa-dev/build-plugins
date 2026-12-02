@@ -20,6 +20,9 @@ class ForkedOutputFunctionalTest {
     private val forkedCoreVersion: String = System.getProperty("kensa.forked.core.version")
         ?: error("System property 'kensa.forked.core.version' not set; configure it on the functionalTest task.")
 
+    private val oldCoreVersion: String = System.getProperty("kensa.old.core.version")
+        ?: error("System property 'kensa.old.core.version' not set; configure it on the functionalTest task.")
+
     @Test
     fun `maxParallelForks merges every class into one complete bundle`(@TempDir projectDir: Path) {
         writeFixture(projectDir, testConfig = "maxParallelForks = 3")
@@ -43,7 +46,7 @@ class ForkedOutputFunctionalTest {
     fun `a task that does not fork gets no partial flag and keeps its own output`(@TempDir projectDir: Path) {
         writeFixture(
             projectDir,
-            testConfig = "systemProperty(\"kensa.output.root\", layout.buildDirectory.dir(\"kensa-single\").get().asFile.absolutePath)",
+            testConfig = SINGLE_ROOT,
         )
 
         val result = runner(projectDir, "test").build()
@@ -129,7 +132,7 @@ class ForkedOutputFunctionalTest {
 
     @Test
     fun `a forked task on a core without partial output warns and carries on`(@TempDir projectDir: Path) {
-        writeFixture(projectDir, coreVersion = "1.0.3", testConfig = "maxParallelForks = 3", classes = 1)
+        writeFixture(projectDir, coreVersion = oldCoreVersion, testConfig = "maxParallelForks = 3", classes = 1)
 
         val result = runner(projectDir, "test").build()
 
@@ -137,7 +140,6 @@ class ForkedOutputFunctionalTest {
         result.task(":test")?.outcome shouldBe TaskOutcome.SUCCESS
         projectDir.probe()["partial"] shouldBe "null"
     }
-
 
     @Test
     fun `a non-forking task with a script output root is restored from cache with its bundle`(@TempDir projectDir: Path) {
@@ -229,7 +231,7 @@ class ForkedOutputFunctionalTest {
     private fun Path.snapshot(): Map<String, Pair<Long, Int>> =
         Files.walk(this).use { paths ->
             paths.filter(Files::isRegularFile).toList().associate {
-                toString().let { _ -> relativize(it).toString() } to (Files.getLastModifiedTime(it).toMillis() to Files.readAllBytes(it).contentHashCode())
+                relativize(it).toString() to (Files.getLastModifiedTime(it).toMillis() to Files.readAllBytes(it).contentHashCode())
             }
         }
 
