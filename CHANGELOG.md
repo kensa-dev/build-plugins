@@ -2,6 +2,8 @@
 
 ### v1.0.3
 
+**Default kensa-core → 1.0.4.** 1.0.4 adds opt-in `failOnReportErrors` (#303), UI-test driver hooks (#299), a public report JSON for captured interactions (#304) and readable parse errors with a column (#306); Java local variables no longer break the parse (#305); the overview timing panel shows overlap and the test JVM count honestly (#298); a `PerSuite` tab renders once under parallel classes (#295); the report has better contrast.
+
 **One complete Kensa report from tests that run in several JVMs** (kensa-dev/kensa#294). Needs kensa-core 1.0.4; with an older core the plugin logs one warning and the run is as before.
 
 - **Gradle:** nothing to configure. A `Test` task with `maxParallelForks > 1` or `forkEvery` has its test JVMs write partial output, which the plugin merges into one report when the task ends, failed or not. Outside site mode such a task writes to `build/kensa/<task>/kensa-output` unless the script sets `kensa.output.root`; an output folder set in code is ignored for a forking task.
