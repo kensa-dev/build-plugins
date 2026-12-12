@@ -24,6 +24,11 @@ subprojects {
         mavenCentral()
     }
 
+    // Tests never come from the build cache: the functional tests run real Gradle and Maven builds against published Kensa.
+    tasks.withType<Test>().configureEach {
+        outputs.doNotCacheIf("Tests always run") { true }
+    }
+
     plugins.withId("maven-publish") {
         configure<PublishingExtension> {
             publications.withType<MavenPublication>().configureEach {
