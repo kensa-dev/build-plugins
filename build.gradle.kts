@@ -20,7 +20,10 @@ subprojects {
     version = rootProject.version
 
     repositories {
-        mavenLocal()
+        // Only Kensa comes from ~/.m2: a library resolved from there gets a different Kotlin compile cache key.
+        mavenLocal {
+            content { includeGroupAndSubgroups("dev.kensa") }
+        }
         mavenCentral()
     }
 
