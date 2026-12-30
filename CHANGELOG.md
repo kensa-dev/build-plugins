@@ -1,5 +1,9 @@
 <h2 class="github">Changelog</h2>
 
+### v1.0.4
+
+**Default kensa-core → 1.0.5.** 1.0.5 is a fix release: Java text blocks containing quotes and one-line Kotlin raw strings render in full (kensa-dev/kensa#337); Kotest specs using `InstancePerRoot` report every test (#332), and a `suspend` test keeps its Kensa context when it changes thread (#333); a getter or `@RenderedValue` function that throws is a render error (#307), so a build with `failOnReportErrors` on can now fail where it passed; inline code renders in `@Notes` (#321). Site-mode reports pick up the matching UI shell, including inline code. No plugin configuration change; Kotlin floor stays 2.4.21. Gradle 9.9.4.
+
 ### v1.0.3
 
 **Default kensa-core → 1.0.4.** 1.0.4 adds opt-in `failOnReportErrors` (#303), UI-test driver hooks (#299), a public report JSON for captured interactions (#304) and readable parse errors with a column (#306); Java local variables no longer break the parse (#305); the overview timing panel shows overlap and the test JVM count honestly (#298); a `PerSuite` tab renders once under parallel classes (#295); the report has better contrast.
